@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Трекер задач</title>
+<meta name="claude:search" content="Трекер задач с подзадачами. Добавляйте и удаляйте задачи, отмечайте подзадачи галочками, следите за прогрессом в процентах. Есть вкладки «Активные», «Выполненные» и «История» с восстановлением удалённого. Данные хранятся в браузере. Похоже на to-do список с планировщиком.">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef2f4;--card:#fff;--text:#14262c;--muted:#5d7178;--line:#d6e0e4;--accent:#2e8b8b;--accent-d:#1f4e5f;--seg:#d6e0e4;--ok:#2a9d62;--danger:#c4413a;--danger-bg:#fbeceb;--hover:#e4edf0;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1a1e;--card:#172429;--text:#e6eef1;--muted:#92a8b0;--line:#2a3b42;--accent:#4fb8b4;--accent-d:#9fd6d3;--seg:#2a3b42;--ok:#4cc58a;--danger:#ef7d76;--danger-bg:#3a1f1f;--hover:#1f3036;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1a1e;--card:#172429;--text:#e6eef1;--muted:#92a8b0;--line:#2a3b42;--accent:#4fb8b4;--accent-d:#9fd6d3;--seg:#2a3b42;--ok:#4cc58a;--danger:#ef7d76;--danger-bg:#3a1f1f;--hover:#1f3036;color-scheme:dark}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--text);font:400 15px/1.45 Manrope,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:20px 16px 48px}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:18px}
+h1{margin:0;font-size:22px;font-weight:800}
+.date{color:var(--muted);font-size:13px;margin-top:2px}
+.total{text-align:right}
+.total b{display:block;font-size:44px;line-height:1;font-weight:800;color:var(--accent-d);font-variant-numeric:tabular-nums}
+.total span{color:var(--muted);font-size:13px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px;overflow-x:auto}
+.tab{appearance:none;background:none;border:0;border-bottom:3px solid transparent;padding:10px 14px;font:inherit;font-weight:700;color:var(--muted);cursor:pointer;white-space:nowrap}
+.tab[aria-selected="true"]{color:var(--text);border-bottom-color:var(--accent)}
+.tab small{font-weight:500;margin-left:4px;color:var(--muted)}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.add{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.add input{flex:1 1 200px}
+input[type=text],input[type=date]{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 11px;min-width:0}
+.btn{appearance:none;border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:8px;padding:9px 16px;font-weight:700;cursor:pointer}
+:root[data-theme="dark"] .btn{color:#0f1a1e}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .btn{color:#0f1a1e}}
+.btn.ghost{background:none;color:var(--accent-d);border-color:var(--line)}
+.btn.ghost:hover{background:var(--hover)}
+.btn.sm{padding:5px 10px;font-size:13px}
+.btn.danger{background:var(--danger);border-color:var(--danger)}
+.btn.fin{background:#247a79;border-color:#247a79}
+.btn.rm{background:#c4413a;border-color:#c4413a}
+.btn.danger,.btn.fin,.btn.rm{color:#fff!important}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:12px}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.top h3{margin:0;font-size:17px;font-weight:700;overflow-wrap:anywhere}
+.pct{font-weight:800;font-size:20px;color:var(--accent-d);font-variant-numeric:tabular-nums}
+.bar{display:flex;gap:3px;margin:10px 0 6px}
+.bar i{flex:1;height:8px;border-radius:3px;background:var(--seg)}
+.bar i.on{background:var(--accent)}
+.card.done .bar i.on{background:var(--ok)}
+.meta{display:flex;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:13px}
+.late{color:var(--danger);font-weight:700}
+ul{list-style:none;margin:10px 0 6px;padding:0}
+li{display:flex;align-items:center;gap:10px;padding:6px 4px;border-radius:6px}
+li:hover{background:var(--hover)}
+li label{flex:1;display:flex;align-items:center;gap:10px;cursor:pointer;overflow-wrap:anywhere}
+li.d span{color:var(--muted);text-decoration:line-through}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);flex:none;cursor:pointer}
+.x{appearance:none;background:none;border:0;color:var(--muted);cursor:pointer;font-size:18px;line-height:1;padding:2px 6px;border-radius:6px}
+.x:hover{color:var(--danger);background:var(--danger-bg)}
+.addsub{display:flex;gap:6px;margin-top:6px}
+.addsub input{flex:1}
+.foot{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+.empty{text-align:center;color:var(--muted);padding:36px 12px;border:1px dashed var(--line);border-radius:10px}
+.log{list-style:none;margin:0;padding:0}
+.log li{align-items:flex-start;border-bottom:1px solid var(--line);border-radius:0;padding:10px 4px}
+.log li:hover{background:none}
+.log time{color:var(--muted);font-size:12px;white-space:nowrap;min-width:92px}
+.log .t{flex:1;overflow-wrap:anywhere}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:5px;padding:1px 7px;margin-right:6px;background:var(--hover);color:var(--accent-d)}
+.tag.del{background:var(--danger-bg);color:var(--danger)}
+.tag.ok{color:var(--ok)}
+.bar2{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;color:var(--muted);font-size:13px}
+.okmsg{color:var(--ok);font-weight:700}
+.ch{margin:0 0 10px;font-size:15px;font-weight:800}
+.pie{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.brow{display:grid;grid-template-columns:minmax(90px,170px) 1fr 44px;gap:10px;align-items:center;margin:9px 0}
+.bn{overflow-wrap:anywhere;font-size:14px}
+.brow b{text-align:right;font-variant-numeric:tabular-nums}
+.btrack{height:10px;background:var(--seg);border-radius:4px;overflow:hidden}
+.btrack i{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:13px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+.gt{font-size:11px;fill:var(--muted)}
+.gl{stroke:var(--line);stroke-width:1}
+@media (prefers-reduced-motion:no-preference){.bar i{transition:background .2s}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div><h1>Трекер задач</h1><div class="date" id="date"></div><div class="date" id="sync"></div><div id="auth" style="margin-top:6px"></div></div>
+  <div class="total"><b id="total">0%</b><span>общий прогресс</span></div>
+</header>
+<div class="tabs" role="tablist" id="tabs"></div>
+<main id="view"></main>
+</div>
+<script>
+const KEY='tasktracker.v1';
+let S={tasks:[],log:[]},tab='charts',askDel=null,askClear=false;
+try{const r=localStorage.getItem(KEY);if(r){const p=JSON.parse(r);if(p&&Array.isArray(p.tasks)&&Array.isArray(p.log))S=p}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const uid=()=>Math.random().toString(36).slice(2,9);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const prog=t=>t.subs.length?t.subs.filter(s=>s.d).length/t.subs.length:(t.done?1:0);
+const isDone=t=>prog(t)===1;
+const log=(type,text,snap)=>{S.log.unshift({ts:Date.now(),type,text,snap});S.log=S.log.slice(0,120)};
+const fmtDate=d=>new Date(d+'T00:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'short',year:'numeric'});
+const fmtTime=ts=>new Date(ts).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+const todayISO=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const find=id=>S.tasks.find(t=>t.id===id);
+
+function after(t){
+  const p=Math.round(prog(t)*100),h=t.hist||(t.hist=[]);
+  if(!h.length||h[h.length-1].p!==p)h.push({ts:Date.now(),p});
+}
+function finish(id){const t=find(id);if(!t)return;t.fin=true;t.completedAt=Date.now();log('done','Задача «'+t.name+'» завершена ('+Math.round(prog(t)*100)+'%)')}
+function reopen(id){const t=find(id);if(!t)return;t.fin=false;t.completedAt=null;log('reopen','Задача «'+t.name+'» возвращена в работу')}
+function addTask(name,due){
+  name=name.trim();if(!name)return;
+  S.tasks.unshift({id:uid(),name,due:due||'',subs:[],done:false,fin:false,created:Date.now(),hist:[{ts:Date.now(),p:0}]});
+  log('add','Добавлена задача «'+name+'»');
+}
+function addSub(id,text){
+  const t=find(id);text=text.trim();if(!t||!text)return;
+  const was=isDone(t);
+  t.subs.push({id:uid(),t:text,d:false});
+  log('sub','Подзадача «'+text+'» добавлена в «'+t.name+'»');
+  after(t,was);
+}
+function toggleSub(id,sid){
+  const t=find(id);if(!t)return;
+  const s=t.subs.find(x=>x.id===sid);if(!s)return;
+  const was=isDone(t);s.d=!s.d;
+  log(s.d?'check':'uncheck','«'+s.t+'» '+(s.d?'выполнено':'снова в работе')+' (задача «'+t.name+'»)');
+  after(t,was);
+}
+function toggleTask(id){
+  const t=find(id);if(!t)return;
+  const was=isDone(t);t.done=!t.done;after(t,was);
+}
+function delSub(id,sid){
+  const t=find(id);if(!t)return;
+  const s=t.subs.find(x=>x.id===sid);if(!s)return;
+  const was=isDone(t);
+  t.subs=t.subs.filter(x=>x.id!==sid);
+  log('delsub','Подзадача «'+s.t+'» удалена из «'+t.name+'»');
+  after(t,was);
+}
+function delTask(id){
+  const t=find(id);if(!t)return;
+  log('del','Задача «'+t.name+'» удалена ('+Math.round(prog(t)*100)+'%)',JSON.parse(JSON.stringify(t)));
+  S.tasks=S.tasks.filter(x=>x.id!==id);askDel=null;
+}
+function restore(ts){
+  const e=S.log.find(x=>x.ts===ts&&x.snap);if(!e||e.restored)return;
+  if(!find(e.snap.id))S.tasks.unshift(e.snap);
+  e.restored=true;log('restore','Задача «'+e.snap.name+'» восстановлена');
+}
+
+function card(t){
+  const p=Math.round(prog(t)*100),n=Math.max(t.subs.length,1),on=t.subs.length?t.subs.filter(s=>s.d).length:(t.done?1:0);
+  let segs='';for(let i=0;i<n;i++)segs+='<i class="'+(i<on?'on':'')+'"></i>';
+  let due='';
+  if(t.due){const late=!isDone(t)&&t.due<todayISO();due='<span class="'+(late?'late':'')+'">'+(late?'Просрочено, ':'Срок: ')+fmtDate(t.due)+'</span>'}
+  const cnt=t.subs.length?'<span>Готово '+on+' из '+t.subs.length+'</span>':'<span>Без подзадач</span>';
+  let list='';
+  if(t.subs.length){list='<ul>'+t.subs.map(s=>'<li class="'+(s.d?'d':'')+'"><label><input type="checkbox" data-act="sub" data-id="'+t.id+'" data-sid="'+s.id+'"'+(s.d?' checked':'')+'><span>'+esc(s.t)+'</span></label><button class="x" data-act="delsub" data-id="'+t.id+'" data-sid="'+s.id+'" title="Удалить подзадачу" aria-label="Удалить подзадачу">×</button></li>').join('')+'</ul>'}
+  else{list='<ul><li class="'+(t.done?'d':'')+'"><label><input type="checkbox" data-act="task" data-id="'+t.id+'"'+(t.done?' checked':'')+'><span>Отметить задачу выполненной</span></label></li></ul>'}
+  const del=askDel===t.id
+    ?'<span>Удалить задачу?</span><button class="btn sm danger" data-act="delyes" data-id="'+t.id+'">Удалить</button><button class="btn sm ghost" data-act="delno">Отмена</button>'
+    :'<button class="btn sm rm" data-act="delask" data-id="'+t.id+'">Удалить задачу</button>';
+  const doneInfo=t.fin&&t.completedAt?'<span>Завершена '+fmtTime(t.completedAt)+'</span>':'';
+  const ready=isDone(t)&&!t.fin?'<span class="okmsg">Все подзадачи готовы, можно завершать</span>':'';
+  const fb=t.fin?'<button class="btn sm ghost" data-act="reopen" data-id="'+t.id+'">Вернуть в работу</button>':'<button class="btn sm fin" data-act="finish" data-id="'+t.id+'">Завершить задачу</button>';
+  return '<article class="card'+(t.fin?' done':'')+'"><div class="top"><h3>'+esc(t.name)+'</h3><span class="pct">'+p+'%</span></div><div class="bar">'+segs+'</div><div class="meta">'+cnt+due+ready+doneInfo+'</div>'+list+
+    '<form class="addsub" data-id="'+t.id+'"><input type="text" placeholder="Новая подзадача" aria-label="Новая подзадача"><button class="btn sm" type="submit">Добавить</button></form><div class="foot">'+fb+del+'</div></article>';
+}
+
+const ICON={add:'Задача',sub:'Подзадача',check:'Выполнено',uncheck:'В работе',done:'Готово',reopen:'Возврат',del:'Удаление',delsub:'Удаление',restore:'Восстановление'};
+function histRow(e){
+  const cls=e.type==='del'||e.type==='delsub'?' del':(e.type==='done'||e.type==='check'?' ok':'');
+  const btn=e.type==='del'&&e.snap&&!e.restored?'<button class="btn sm ghost" data-act="restore" data-ts="'+e.ts+'">Восстановить</button>':(e.restored?'<span class="date">восстановлена</span>':'');
+  return '<li><time>'+fmtTime(e.ts)+'</time><div class="t"><span class="tag'+cls+'">'+(ICON[e.type]||'')+'</span>'+esc(e.text)+'</div>'+btn+'</li>';
+}
+
+function render(){
+  const keep={};document.querySelectorAll('.addsub input,#nt,#nd').forEach(i=>{const k=i.id||i.form.dataset.id;keep[k]=i.value});
+  const act=S.tasks.filter(t=>!t.fin),dn=S.tasks.filter(t=>t.fin);
+  const avg=S.tasks.length?S.tasks.reduce((a,t)=>a+prog(t),0)/S.tasks.length:0;
+  document.getElementById('total').textContent=Math.round(avg*100)+'%';
+  document.getElementById('tabs').innerHTML=[['charts','Диаграммы',''],['active','Активные',act.length],['done','Выполненные',dn.length],['hist','История',S.log.length]]
+    .map(x=>'<button class="tab" role="tab" aria-selected="'+(tab===x[0])+'" data-act="tab" data-tab="'+x[0]+'">'+x[1]+'<small>'+x[2]+'</small></button>').join('');
+  let h='';
+  if(tab==='active'){
+    h='<form class="add" id="addform"><input type="text" id="nt" placeholder="Название новой задачи" aria-label="Название задачи"><input type="date" id="nd" aria-label="Срок"><button class="btn" type="submit">Добавить задачу</button></form>';
+    h+=act.length?act.map(card).join(''):'<div class="empty">Активных задач нет. Добавьте первую выше, а подзадачи появятся в её карточке.</div>';
+  }else if(tab==='done'){
+    h=dn.length?dn.sort((a,b)=>(b.completedAt||0)-(a.completedAt||0)).map(card).join(''):'<div class="empty">Здесь появятся задачи, которые вы завершите кнопкой «Завершить задачу».</div>';
+  }else if(tab==='charts'){
+    h=charts();
+  }else{
+    h=S.log.length?'<div class="bar2"><span>Последние '+S.log.length+' событий</span>'+(askClear?'<span><button class="btn sm danger" data-act="clearyes">Очистить</button> <button class="btn sm ghost" data-act="clearno">Отмена</button></span>':'<button class="btn sm ghost" data-act="clearask">Очистить историю</button>')+'</div><ul class="log">'+S.log.map(histRow).join('')+'</ul>':'<div class="empty">История пока пуста. Все добавления, отметки и удаления будут записываться сюда.</div>';
+  }
+  document.getElementById('view').innerHTML=h;
+  document.querySelectorAll('.addsub input,#nt,#nd').forEach(i=>{const k=i.id||i.form.dataset.id;if(keep[k]!==undefined)i.value=keep[k]});
+}
+const COL=['#2e8b8b','#e07a3f','#5b7fd1','#b5539a','#7a9a2f','#c4413a','#8a6bd1','#d1a21f'];
+function charts(){
+  if(!S.tasks.length)return '<div class="empty">Добавьте задачи, и здесь появятся диаграммы прогресса.</div>';
+  let tot=0,dn=0;S.tasks.forEach(t=>{tot+=Math.max(t.subs.length,1);dn+=t.subs.length?t.subs.filter(s=>s.d).length:(t.done?1:0)});
+  const f=tot?dn/tot:0,C=2*Math.PI*40,fp=Math.round(f*100);
+  const pie='<svg viewBox="0 0 100 100" width="150" height="150" role="img" aria-label="Выполнено '+fp+'%"><circle cx="50" cy="50" r="40" fill="none" stroke="var(--seg)" stroke-width="16"/><circle cx="50" cy="50" r="40" fill="none" stroke="var(--ok)" stroke-width="16" stroke-dasharray="'+(C*f)+' '+C+'" transform="rotate(-90 50 50)"/><text x="50" y="55" text-anchor="middle" font-size="16" font-weight="800" fill="var(--text)">'+fp+'%</text></svg>';
+  const leg='<div class="legend" style="flex-direction:column"><span><i style="background:var(--ok)"></i>Выполнено: '+dn+'</span><span><i style="background:var(--seg)"></i>Осталось: '+(tot-dn)+'</span><span>Всего пунктов: '+tot+'</span></div>';
+  const bars=S.tasks.map((t,i)=>{const p=Math.round(prog(t)*100);return '<div class="brow"><div class="bn">'+esc(t.name)+(t.fin?' <span class="date">(завершена)</span>':'')+'</div><div class="btrack"><i style="width:'+p+'%;background:'+COL[i%COL.length]+'"></i></div><b>'+p+'%</b></div>'}).join('');
+  const now=Date.now();let t0=now;S.tasks.forEach(t=>(t.hist||[]).forEach(h=>{if(h.ts<t0)t0=h.ts}));
+  const R=Math.max(now-t0,60000),X=ts=>44+(ts-t0)/R*536,Y=p=>190-p*1.7;
+  let grid='',lines='';
+  [0,50,100].forEach(p=>{grid+='<line class="gl" x1="44" x2="580" y1="'+Y(p)+'" y2="'+Y(p)+'"/><text class="gt" x="38" y="'+(Y(p)+4)+'" text-anchor="end">'+p+'%</text>'});
+  S.tasks.forEach((t,i)=>{let d='',last=0;(t.hist||[]).forEach((h,k)=>{d+=(k?'L'+X(h.ts)+' '+Y(last)+'L':'M')+X(h.ts)+' '+Y(h.p);last=h.p});d+='L'+X(now)+' '+Y(last);lines+='<path d="'+d+'" fill="none" stroke="'+COL[i%COL.length]+'" stroke-width="2.4" stroke-linejoin="round"/>'});
+  const line='<svg viewBox="0 0 600 215" width="100%" role="img" aria-label="Динамика прогресса по задачам">'+grid+lines+'<text class="gt" x="44" y="210">'+fmtTime(t0)+'</text><text class="gt" x="580" y="210" text-anchor="end">'+fmtTime(now)+'</text></svg>';
+  const lg='<div class="legend">'+S.tasks.map((t,i)=>'<span><i style="background:'+COL[i%COL.length]+'"></i>'+esc(t.name)+'</span>').join('')+'</div>';
+  return '<section class="card"><h2 class="ch">Подзадачи: выполнено и осталось</h2><div class="pie">'+pie+leg+'</div></section>'+
+    '<section class="card"><h2 class="ch">Прогресс каждой задачи</h2>'+bars+'</section>'+
+    '<section class="card"><h2 class="ch">Как менялся прогресс по времени</h2>'+line+lg+'</section>';
+}
+function commit(){save();render();queueSync()}
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;
+  const a=b.dataset.act,id=b.dataset.id;
+  if(a==='tab'){tab=b.dataset.tab;askDel=null;askClear=false;render();return}
+  if(a==='delsub')delSub(id,b.dataset.sid);
+  else if(a==='delask'){askDel=id;render();return}
+  else if(a==='delno'){askDel=null;render();return}
+  else if(a==='delyes')delTask(id);
+  else if(a==='finish')finish(id);
+  else if(a==='reopen')reopen(id);
+  else if(a==='restore')restore(+b.dataset.ts);
+  else if(a==='clearask'){askClear=true;render();return}
+  else if(a==='clearno'){askClear=false;render();return}
+  else if(a==='clearyes'){S.log=[];askClear=false}
+  else return;
+  commit();
+});
+document.addEventListener('change',e=>{
+  const c=e.target.closest('input[type=checkbox][data-act]');if(!c)return;
+  if(c.dataset.act==='sub')toggleSub(c.dataset.id,c.dataset.sid);else toggleTask(c.dataset.id);
+  commit();
+});
+document.addEventListener('submit',e=>{
+  e.preventDefault();const f=e.target;
+  if(f.id==='addform'){addTask(f.querySelector('#nt').value,f.querySelector('#nd').value);f.reset()}
+  else if(f.classList.contains('addsub')){addSub(f.dataset.id,f.querySelector('input').value);f.reset()}
+  commit();
+});
+function tick(){document.getElementById('date').textContent=new Date().toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}
+S.tasks.forEach(t=>{if(t.fin===undefined)t.fin=isDone(t)&&!!t.completedAt;if(!t.hist||!t.hist.length)t.hist=[{ts:t.created||Date.now(),p:Math.round(prog(t)*100)}]});save();
+tick();setInterval(tick,60000);render();
+/* ВСТАВЬТЕ СЮДА firebaseConfig из консоли Firebase (шаг 5 в инструкции) */
+const FIREBASE_CONFIG={apiKey:"AIzaSyBqk6dPaFrXERYXBZ9e4aqPOtPmBS98lOY",authDomain:"tascks-5e1c0.firebaseapp.com",projectId:"tascks-5e1c0",storageBucket:"tascks-5e1c0.firebasestorage.app",messagingSenderId:"714488189029",appId:"1:714488189029:web:83e48975d468ed9da0768c"};
+let SY=null,ready=false,synced={},logSynced=null,stimer=null;
+const sj=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((a,x)=>(a[x]=v[x],a),{}):v);
+const cp=o=>JSON.parse(JSON.stringify(o));
+function setSync(s){const el=document.getElementById('sync');if(el)el.textContent={wait:'Синхронизация…',on:'Синхронизировано с аккаунтом',loc:'Данные только на этом устройстве',err:'Нет связи, данные сохранены на устройстве'}[s]||''}
+function queueSync(){if(!SY)return;clearTimeout(stimer);stimer=setTimeout(syncUp,500)}
+async function syncUp(){
+  if(!SY||!ready)return;
+  try{
+    const cur={};S.tasks.forEach(t=>{cur[t.id]=sj(t)});
+    for(const id in cur){if(synced[id]!==cur[id]){await SY.tasks.doc(id).set(JSON.parse(cur[id]));synced[id]=cur[id]}}
+    for(const id in synced){if(!(id in cur)){await SY.tasks.doc(id).delete();delete synced[id]}}
+    if(logSynced!==null){const lj=sj(S.log);if(lj!==logSynced){await SY.logdoc.set({entries:cp(S.log)});logSynced=lj}}
+    setSync('on');
+  }catch(e){setSync('err')}
+}
+function onRemote(snap){
+  if(snap.metadata.fromCache)return;
+  const rem={};snap.docs.forEach(d=>{rem[d.id]=cp(d.data())});
+  const out=[];
+  S.tasks.forEach(t=>{
+    const id=t.id,dirty=synced[id]!==undefined&&sj(t)!==synced[id];
+    if(id in rem){if(dirty)out.push(t);else{out.push(rem[id]);synced[id]=sj(rem[id])}}
+    else if(synced[id]===undefined)out.push(t);
+    else if(dirty){delete synced[id];out.push(t)}
+  });
+  for(const id in rem){if(!S.tasks.some(t=>t.id===id)&&synced[id]===undefined){out.push(rem[id]);synced[id]=sj(rem[id])}}
+  out.sort((a,b)=>(b.created||0)-(a.created||0));
+  S.tasks=out;ready=true;save();render();setSync('on');syncUp();
+}
+function onRemoteLog(d){
+  if(d.metadata.fromCache)return;
+  const dd=d.data(),re=dd&&Array.isArray(dd.entries)?cp(dd.entries):[];
+  logSynced=sj(re);
+  const m={};
+  [...S.log,...re].forEach(e=>{const k=e.ts+'|'+e.text;if(!m[k])m[k]=e;else if(e.restored)m[k].restored=true});
+  S.log=Object.values(m).sort((a,b)=>b.ts-a.ts).slice(0,120);
+  save();render();syncUp();
+}
+async function startFirebase(){
+  if(!FIREBASE_CONFIG.apiKey||FIREBASE_CONFIG.apiKey==='ВСТАВЬТЕ'){setSync('loc');return}
+  setSync('wait');
+  const B='https://www.gstatic.com/firebasejs/10.12.2/';
+  const [{initializeApp},A,F]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);
+  const app=initializeApp(FIREBASE_CONFIG),auth=A.getAuth(app),db=F.getFirestore(app);
+  const box=document.getElementById('auth');
+  box.addEventListener('click',async e=>{
+    if(!e.target.closest('button'))return;
+    try{
+      if(auth.currentUser)await A.signOut(auth);
+      else await A.signInWithPopup(auth,new A.GoogleAuthProvider());
+    }catch(err){
+      if(err&&(err.code==='auth/popup-blocked'||err.code==='auth/operation-not-supported-in-this-environment'))A.signInWithRedirect(auth,new A.GoogleAuthProvider());
+      else setSync('err');
+    }
+  });
+  let unsubs=[];
+  A.onAuthStateChanged(auth,u=>{
+    unsubs.forEach(f=>f());unsubs=[];SY=null;ready=false;synced={};logSynced=null;
+    if(!u){box.innerHTML='<button class="btn sm">Войти через Google</button>';setSync('loc');return}
+    box.innerHTML='<button class="btn sm ghost">Выйти</button>';
+    const col=F.collection(db,'users',u.uid,'tasks'),logRef=F.doc(db,'users',u.uid,'meta','log');
+    SY={tasks:{doc:id=>({set:o=>F.setDoc(F.doc(col,id),o),delete:()=>F.deleteDoc(F.doc(col,id))})},logdoc:{set:o=>F.setDoc(logRef,o)}};
+    setSync('wait');
+    unsubs.push(F.onSnapshot(col,{includeMetadataChanges:true},onRemote,()=>setSync('err')));
+    unsubs.push(F.onSnapshot(logRef,{includeMetadataChanges:true},onRemoteLog,()=>{}));
+  });
+}
+startFirebase().catch(()=>setSync('err'));
+</script>
+</body>
+</html>
