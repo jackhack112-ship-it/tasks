@@ -2,6 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Трекер задач</title>
 <meta name="claude:search" content="Трекер задач с подзадачами. Добавляйте и удаляйте задачи, отмечайте подзадачи галочками, следите за прогрессом в процентах. Есть вкладки «Активные», «Выполненные» и «История» с восстановлением удалённого. Данные хранятся в браузере. Похоже на to-do список с планировщиком.">
@@ -94,6 +95,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);flex:none
 </header>
 <div class="tabs" role="tablist" id="tabs"></div>
 <main id="view"></main>
+<p class="date" style="text-align:center;margin-top:28px">Версия 4: диаграммы показывают только активные задачи</p>
 </div>
 <script>
 const KEY='tasktracker.v1';
@@ -187,7 +189,7 @@ function histRow(e){
 function render(){
   const keep={};document.querySelectorAll('.addsub input,#nt,#nd').forEach(i=>{const k=i.id||i.form.dataset.id;keep[k]=i.value});
   const act=S.tasks.filter(t=>!t.fin),dn=S.tasks.filter(t=>t.fin);
-  const avg=S.tasks.length?S.tasks.reduce((a,t)=>a+prog(t),0)/S.tasks.length:0;
+  const avg=act.length?act.reduce((a,t)=>a+prog(t),0)/act.length:0;
   document.getElementById('total').textContent=Math.round(avg*100)+'%';
   document.getElementById('tabs').innerHTML=[['charts','Диаграммы',''],['active','Активные',act.length],['done','Выполненные',dn.length],['hist','История',S.log.length]]
     .map(x=>'<button class="tab" role="tab" aria-selected="'+(tab===x[0])+'" data-act="tab" data-tab="'+x[0]+'">'+x[1]+'<small>'+x[2]+'</small></button>').join('');
@@ -207,19 +209,20 @@ function render(){
 }
 const COL=['#2e8b8b','#e07a3f','#5b7fd1','#b5539a','#7a9a2f','#c4413a','#8a6bd1','#d1a21f'];
 function charts(){
-  if(!S.tasks.length)return '<div class="empty">Добавьте задачи, и здесь появятся диаграммы прогресса.</div>';
-  let tot=0,dn=0;S.tasks.forEach(t=>{tot+=Math.max(t.subs.length,1);dn+=t.subs.length?t.subs.filter(s=>s.d).length:(t.done?1:0)});
+  const T=S.tasks.filter(t=>!t.fin);
+  if(!T.length)return '<div class="empty">Активных задач нет, поэтому диаграммы пусты. Завершённые задачи сюда не входят, их можно найти во вкладке «Выполненные».</div>';
+  let tot=0,dn=0;T.forEach(t=>{tot+=Math.max(t.subs.length,1);dn+=t.subs.length?t.subs.filter(s=>s.d).length:(t.done?1:0)});
   const f=tot?dn/tot:0,C=2*Math.PI*40,fp=Math.round(f*100);
   const pie='<svg viewBox="0 0 100 100" width="150" height="150" role="img" aria-label="Выполнено '+fp+'%"><circle cx="50" cy="50" r="40" fill="none" stroke="var(--seg)" stroke-width="16"/><circle cx="50" cy="50" r="40" fill="none" stroke="var(--ok)" stroke-width="16" stroke-dasharray="'+(C*f)+' '+C+'" transform="rotate(-90 50 50)"/><text x="50" y="55" text-anchor="middle" font-size="16" font-weight="800" fill="var(--text)">'+fp+'%</text></svg>';
   const leg='<div class="legend" style="flex-direction:column"><span><i style="background:var(--ok)"></i>Выполнено: '+dn+'</span><span><i style="background:var(--seg)"></i>Осталось: '+(tot-dn)+'</span><span>Всего пунктов: '+tot+'</span></div>';
-  const bars=S.tasks.map((t,i)=>{const p=Math.round(prog(t)*100);return '<div class="brow"><div class="bn">'+esc(t.name)+(t.fin?' <span class="date">(завершена)</span>':'')+'</div><div class="btrack"><i style="width:'+p+'%;background:'+COL[i%COL.length]+'"></i></div><b>'+p+'%</b></div>'}).join('');
-  const now=Date.now();let t0=now;S.tasks.forEach(t=>(t.hist||[]).forEach(h=>{if(h.ts<t0)t0=h.ts}));
+  const bars=T.map((t,i)=>{const p=Math.round(prog(t)*100);return '<div class="brow"><div class="bn">'+esc(t.name)+(t.fin?' <span class="date">(завершена)</span>':'')+'</div><div class="btrack"><i style="width:'+p+'%;background:'+COL[i%COL.length]+'"></i></div><b>'+p+'%</b></div>'}).join('');
+  const now=Date.now();let t0=now;T.forEach(t=>(t.hist||[]).forEach(h=>{if(h.ts<t0)t0=h.ts}));
   const R=Math.max(now-t0,60000),X=ts=>44+(ts-t0)/R*536,Y=p=>190-p*1.7;
   let grid='',lines='';
   [0,50,100].forEach(p=>{grid+='<line class="gl" x1="44" x2="580" y1="'+Y(p)+'" y2="'+Y(p)+'"/><text class="gt" x="38" y="'+(Y(p)+4)+'" text-anchor="end">'+p+'%</text>'});
-  S.tasks.forEach((t,i)=>{let d='',last=0;(t.hist||[]).forEach((h,k)=>{d+=(k?'L'+X(h.ts)+' '+Y(last)+'L':'M')+X(h.ts)+' '+Y(h.p);last=h.p});d+='L'+X(now)+' '+Y(last);lines+='<path d="'+d+'" fill="none" stroke="'+COL[i%COL.length]+'" stroke-width="2.4" stroke-linejoin="round"/>'});
+  T.forEach((t,i)=>{let d='',last=0;(t.hist||[]).forEach((h,k)=>{d+=(k?'L'+X(h.ts)+' '+Y(last)+'L':'M')+X(h.ts)+' '+Y(h.p);last=h.p});d+='L'+X(now)+' '+Y(last);lines+='<path d="'+d+'" fill="none" stroke="'+COL[i%COL.length]+'" stroke-width="2.4" stroke-linejoin="round"/>'});
   const line='<svg viewBox="0 0 600 215" width="100%" role="img" aria-label="Динамика прогресса по задачам">'+grid+lines+'<text class="gt" x="44" y="210">'+fmtTime(t0)+'</text><text class="gt" x="580" y="210" text-anchor="end">'+fmtTime(now)+'</text></svg>';
-  const lg='<div class="legend">'+S.tasks.map((t,i)=>'<span><i style="background:'+COL[i%COL.length]+'"></i>'+esc(t.name)+'</span>').join('')+'</div>';
+  const lg='<div class="legend">'+T.map((t,i)=>'<span><i style="background:'+COL[i%COL.length]+'"></i>'+esc(t.name)+'</span>').join('')+'</div>';
   return '<section class="card"><h2 class="ch">Подзадачи: выполнено и осталось</h2><div class="pie">'+pie+leg+'</div></section>'+
     '<section class="card"><h2 class="ch">Прогресс каждой задачи</h2>'+bars+'</section>'+
     '<section class="card"><h2 class="ch">Как менялся прогресс по времени</h2>'+line+lg+'</section>';
