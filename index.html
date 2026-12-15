@@ -263,6 +263,7 @@ let SY=null,ready=false,synced={},logSynced=null,stimer=null;
 const sj=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((a,x)=>(a[x]=v[x],a),{}):v);
 const cp=o=>JSON.parse(JSON.stringify(o));
 function setSync(s){const el=document.getElementById('sync');if(el)el.textContent={wait:'Синхронизация…',on:'Синхронизировано с аккаунтом',loc:'Данные только на этом устройстве',err:'Нет связи, данные сохранены на устройстве'}[s]||''}
+function showErr(e){const el=document.getElementById('sync');if(el)el.textContent='Ошибка: '+((e&&(e.code||e.message))||e)}
 function queueSync(){if(!SY)return;clearTimeout(stimer);stimer=setTimeout(syncUp,500)}
 async function syncUp(){
   if(!SY||!ready)return;
@@ -272,7 +273,7 @@ async function syncUp(){
     for(const id in synced){if(!(id in cur)){await SY.tasks.doc(id).delete();delete synced[id]}}
     if(logSynced!==null){const lj=sj(S.log);if(lj!==logSynced){await SY.logdoc.set({entries:cp(S.log)});logSynced=lj}}
     setSync('on');
-  }catch(e){setSync('err')}
+  }catch(e){showErr(e)}
 }
 function onRemote(snap){
   if(snap.metadata.fromCache)return;
@@ -311,7 +312,7 @@ async function startFirebase(){
       else await A.signInWithPopup(auth,new A.GoogleAuthProvider());
     }catch(err){
       if(err&&(err.code==='auth/popup-blocked'||err.code==='auth/operation-not-supported-in-this-environment'))A.signInWithRedirect(auth,new A.GoogleAuthProvider());
-      else setSync('err');
+      else showErr(err);
     }
   });
   let unsubs=[];
@@ -322,11 +323,11 @@ async function startFirebase(){
     const col=F.collection(db,'users',u.uid,'tasks'),logRef=F.doc(db,'users',u.uid,'meta','log');
     SY={tasks:{doc:id=>({set:o=>F.setDoc(F.doc(col,id),o),delete:()=>F.deleteDoc(F.doc(col,id))})},logdoc:{set:o=>F.setDoc(logRef,o)}};
     setSync('wait');
-    unsubs.push(F.onSnapshot(col,{includeMetadataChanges:true},onRemote,()=>setSync('err')));
+    unsubs.push(F.onSnapshot(col,{includeMetadataChanges:true},onRemote,showErr));
     unsubs.push(F.onSnapshot(logRef,{includeMetadataChanges:true},onRemoteLog,()=>{}));
   });
 }
-startFirebase().catch(()=>setSync('err'));
+startFirebase().catch(showErr);
 </script>
 </body>
 </html>
